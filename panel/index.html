@@ -339,7 +339,7 @@ async function loadStatus() {
     $("stGrid").innerHTML = `
       <div class="stat"><div class="k">Sunucu</div><div class="v"><span class="tag ${health[1]}" style="font-size:16px">● ${health[0]}</span></div><div class="muted">Cevap süresi ${ms} ms</div></div>
       <div class="stat"><div class="k">Toplam oyuncu hesabı</div><div class="v">${s.players >= 0 ? s.players.toLocaleString("tr-TR") : "?"}</div>
-        <div class="bar"><i style="width:${pct}%;background:${pct > 80 ? "var(--red)" : pct > 50 ? "var(--acc)" : "var(--green)"}"></i></div><div class="muted">${pct}% / ücretsiz sınır ${s.dev_cap}</div></div>
+        <div class="bar"><i style="width:${pct}%;background:${pct > 80 ? "var(--red)" : pct > 50 ? "var(--acc)" : "var(--green)"}"></i></div><div class="muted">${pct}% / ücretsiz sınır ${s.dev_cap}</div><div class="muted" style="font-size:12px">Panel listesinde: ${s.listed ?? "?"} (oyuncular giriş yaptıkça eklenir)</div></div>
       <div class="stat"><div class="k">Sunucu kodu sürümü</div><div class="v">Rev ${esc(s.revision)}</div><div class="muted">Title ${esc(s.title)}</div></div>
       <div class="stat"><div class="k">Sunucu saati</div><div class="v" style="font-size:18px">${fmtDate(s.time)}</div><div class="muted">Duyuru: ${s.announce ? "var" : "yok"}</div></div>`;
     $("stPlan").innerHTML = `<h2>Plan</h2><p style="margin:0">${esc(DEV_CAP_NOTE)}</p>
@@ -356,7 +356,7 @@ async function loadPlayers() {
   try {
     const r = await cs("admin_players", { q });
     $("plInfo").textContent = q ? `"${q}" için ${r.matched ?? r.rows.length} sonuç` + (r.rows.length < (r.matched || 0) ? " (ilk 200 gösteriliyor)" : "")
-                                : `Toplam ${r.total} oyuncu · son girenler üstte` + (r.rows.length < r.total ? " (ilk 200)" : "");
+                                : `Listede ${r.total} oyuncu · son girenler üstte · yeni girenler kendiliğinden eklenir` + (r.rows.length < r.total ? " (ilk 200)" : "");
     $("plRows").innerHTML = r.rows.length ? r.rows.map((p) => `
       <tr class="click" data-pid="${esc(p.pid)}">
         <td><b>${esc(p.name || "(isimsiz)")}</b></td>
