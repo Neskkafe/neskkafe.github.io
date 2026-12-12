@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>GNS Panel</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <!--
   GNS STUDIO YONETICI PANELI
   - Gizli anahtar YOK. Yonetici, oyundaki kendi hesabina bagladigi e-posta + sifreyle girer.
@@ -81,8 +82,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--chip)}
 <section id="login">
   <div class="card">
     <h1><span class="logo"><b>GNS</b> STUDIO</span></h1>
-    <p class="muted" style="margin:4px 0 18px">Yönetici paneli. Oyundaki yönetici hesabına bağlı e-posta ve şifreyle gir.</p>
+    <p class="muted" style="margin:4px 0 18px">Yönetici paneli. Google hesabınla ya da yönetici e-postanla gir.</p>
     <label class="f"><span>Oyun</span><select id="lgGame"></select></label>
+    <div id="gBtn" style="min-height:44px;display:flex;justify-content:center;margin:6px 0 4px"></div>
+    <div class="muted" style="text-align:center;font-size:13px;margin:10px 0">— ya da e-posta ile —</div>
     <label class="f"><span>E-posta</span><input id="lgMail" type="email" autocomplete="username"></label>
     <label class="f"><span>Şifre</span><input id="lgPass" type="password" autocomplete="current-password"></label>
     <div class="err" id="lgErr"></div>
@@ -184,6 +187,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--chip)}
 const GAMES = [
   { id: "1E714D", name: "ELİNİ GÖSTER!" },
 ];
+// Google ile giris: Google Cloud "elini-goster" projesindeki web istemcisi (gizli degil, herkese acik kimlik).
+// PlayFab tarafinda her oyunda OpenID Connect baglantisi "google" adiyla bu kimlikle eklenmeli.
+const GOOGLE_CLIENT_ID = "430901088317-78s7qvr99retf6mhdidbl2bovttks3qo.apps.googleusercontent.com";
 const DEV_CAP_NOTE = "Ücretsiz Geliştirme Modu: ömür boyu en fazla 1.000 oyuncu hesabı. Yayından önce Pay-as-you-go'ya geç.";
 const CATS = { bug: ["Hata", "blue"], cheat: ["Hile", "red"], name: ["Uygunsuz isim", "org"], other: ["Diğer", ""] };
 const ACTS = { ban: "Ban", unban: "Ban kaldırıldı", grant: "Hediye", msg: "Mesaj", announce: "Duyuru", report: "Rapor" };
@@ -276,7 +282,27 @@ async function login() {
     $("lgErr").textContent = /password|User not found|Invalid email/i.test(m) ? "E-posta ya da şifre hatalı." : m;
   } finally { $("lgBtn").disabled = false; $("lgBtn").textContent = "Giriş yap"; }
 }
+// Google hesabiyla giris (PlayFab OpenID Connect)
+async function googleLogin(resp) {
+  const title = $("lgGame").value;
+  $("lgErr").textContent = "Google ile giriş yapılıyor…";
+  let mail = "Google hesabı";
+  try { mail = JSON.parse(atob(resp.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email || mail; } catch (e) {}
+  try {
+    const d = await pf("/Client/LoginWithOpenIdConnect", { TitleId: title, ConnectionId: "google", IdToken: resp.credential, CreateAccount: true }, false);
+    S = { title, ticket: d.SessionTicket, pid: d.PlayFabId, email: mail };
+    const c = await cs("admin_check");
+    if (!c.admin) { S = null; throw new Error("Bu Google hesabı (" + mail + ") henüz yönetici değil. Yönetici listesine eklenecek kimlik: " + d.PlayFabId); }
+    saveS(); $("lgErr").textContent = ""; enter();
+  } catch (e) { S = null; $("lgErr").textContent = String(e.message || e); }
+}
+function initGoogle(tries = 0) {
+  if (!(window.google && google.accounts && google.accounts.id)) { if (tries < 50) setTimeout(() => initGoogle(tries + 1), 200); return; }
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: googleLogin, auto_select: true });
+  google.accounts.id.renderButton($("gBtn"), { theme: "filled_blue", size: "large", text: "signin_with", shape: "pill", locale: "tr", width: 300 });
+}
 function logout(msg) {
+  try { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); } catch (e) {}
   S = null; try { sessionStorage.removeItem("gns_s"); } catch (e) {}
   $("app").classList.add("hide"); $("login").classList.remove("hide"); $("drawer").classList.add("hide");
   if (msg) $("lgErr").textContent = msg;
@@ -528,6 +554,7 @@ $("themeBtn").onclick = () => {
 };
 try { const th = localStorage.getItem("gns_theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
 S = loadS(); if (S) enter();
+if (location.hash !== "#demo") initGoogle();
 </script>
 </body>
 </html>
