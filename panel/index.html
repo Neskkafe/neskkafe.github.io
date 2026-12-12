@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>GNS Panel</title>
+<!--
+  GNS STUDIO YONETICI PANELI
+  - Gizli anahtar YOK. Yonetici, oyundaki kendi hesabina bagladigi e-posta + sifreyle girer.
+  - Her islem sunucudaki admin_* fonksiyonlarina gider; sunucu once "bu kisi yonetici mi" diye bakar
+    (Title Internal Data "admins"). Listede olmayan biri sayfayi acsa bile hicbir sey yapamaz.
+  - Yeni oyun eklemek: asagidaki GAMES listesine bir satir + o oyunun sunucusuna admin_module.js.
+-->
+<style>
+:root{
+  --bg:#f6f3ee;--card:#fff;--ink:#231a33;--soft:#6c6480;--line:#e7e1d8;--acc:#ff8a24;--acc-d:#e06d06;
+  --red:#ff4d5a;--green:#1fae66;--blue:#2c9be0;--purple:#7c4dff;--chip:#f1ece4;--shadow:0 2px 10px rgba(35,26,51,.08)
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#15111d;--card:#1f1a2b;--ink:#f1ecf8;--soft:#a69fb6;--line:#332b45;--chip:#2a2339;--shadow:0 2px 12px rgba(0,0,0,.35)}}
+:root[data-theme="dark"]{--bg:#15111d;--card:#1f1a2b;--ink:#f1ecf8;--soft:#a69fb6;--line:#332b45;--chip:#2a2339;--shadow:0 2px 12px rgba(0,0,0,.35)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue)}
+.hide{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.5px}
+.logo b{background:linear-gradient(135deg,#ffd93d,#ff8a24);color:#231a33;border:2px solid #231a33;border-radius:8px;padding:1px 7px}
+header select{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+header .sp{flex:1}
+.who{color:var(--soft);font-size:13px}
+nav{display:flex;gap:4px;padding:10px 16px 0;max-width:1100px;margin:0 auto;overflow-x:auto}
+nav button{border:0;background:none;padding:9px 14px;border-radius:10px 10px 0 0;color:var(--soft);font-weight:600;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+main{max-width:1100px;margin:0 auto;padding:0 16px 40px}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat{background:var(--chip);border-radius:12px;padding:12px}
+.stat .k{color:var(--soft);font-size:13px}.stat .v{font-size:24px;font-weight:800}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--green)}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:var(--acc);color:#fff}
+.btn:hover{filter:brightness(1.05)}.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:var(--chip);color:var(--ink)}.btn.red{background:var(--red)}.btn.green{background:var(--green)}.btn.blue{background:var(--blue)}.btn.purple{background:var(--purple)}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+textarea{resize:vertical;min-height:70px}
+label.f{display:block;margin:0 0 10px}label.f span{display:block;color:var(--soft);font-size:13px;margin-bottom:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1;min-width:120px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:600;font-size:13px}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--chip)}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--chip)}
+.tag.red{background:#ff4d5a22;color:var(--red)}.tag.green{background:#1fae6622;color:var(--green)}.tag.blue{background:#2c9be022;color:var(--blue)}.tag.org{background:#ff8a2422;color:var(--acc-d)}
+.mono{font-family:Consolas,monospace;font-size:13px}
+.muted{color:var(--soft)}
+.tablewrap{overflow-x:auto}
+#login{max-width:420px;margin:8vh auto;padding:0 16px}
+#login .card{padding:24px}
+#login h1{margin:0 0 4px;font-size:22px}
+.err{color:var(--red);min-height:20px;margin:6px 0}
+.ok{color:var(--green)}
+#drawer{position:fixed;inset:0;background:rgba(20,14,30,.45);z-index:20;display:flex;justify-content:flex-end}
+#drawer .pane{width:min(560px,100%);height:100%;overflow-y:auto;background:var(--bg);padding:16px;box-shadow:-6px 0 20px rgba(0,0,0,.2)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.kv div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0}
+.rep{display:grid;grid-template-columns:180px 1fr;gap:14px}
+.rep img{width:100%;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:var(--chip);min-height:100px;object-fit:contain}
+@media (max-width:600px){.rep{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:30;display:flex;align-items:center;justify-content:center;padding:16px}
+#zoom img{max-width:100%;max-height:100%;border-radius:8px}
+</style>
+</head>
+<body>
+
+<!-- ============ GIRIS ============ -->
+<section id="login">
+  <div class="card">
+    <h1><span class="logo"><b>GNS</b> STUDIO</span></h1>
+    <p class="muted" style="margin:4px 0 18px">Yönetici paneli. Oyundaki yönetici hesabına bağlı e-posta ve şifreyle gir.</p>
+    <label class="f"><span>Oyun</span><select id="lgGame"></select></label>
+    <label class="f"><span>E-posta</span><input id="lgMail" type="email" autocomplete="username"></label>
+    <label class="f"><span>Şifre</span><input id="lgPass" type="password" autocomplete="current-password"></label>
+    <div class="err" id="lgErr"></div>
+    <button class="btn" id="lgBtn" style="width:100%">Giriş yap</button>
+    <p class="muted" style="font-size:13px;margin:14px 0 0">Şifre bu sayfada saklanmaz. Oturum sekmeyi kapatınca biter.</p>
+  </div>
+</section>
+
+<!-- ============ PANEL ============ -->
+<section id="app" class="hide">
+<header>
+  <span class="logo"><b>GNS</b> PANEL</span>
+  <select id="gameSel" title="Oyun"></select>
+  <span class="sp"></span>
+  <span class="who" id="who"></span>
+  <button class="btn sec" id="themeBtn" title="Tema">◐</button>
+  <button class="btn sec" id="outBtn">Çıkış</button>
+</header>
+<nav id="tabs">
+  <button data-t="status" class="on">Sunucu Durumu</button>
+  <button data-t="players">Oyuncular</button>
+  <button data-t="reports">Raporlar <span class="tag red hide" id="repBadge"></span></button>
+  <button data-t="announce">Duyuru</button>
+  <button data-t="log">İşlem Kaydı</button>
+</nav>
+<main>
+  <!-- DURUM -->
+  <div id="t-status">
+    <div class="card">
+      <h2>Sunucu Durumu <button class="btn sec" style="float:right;padding:4px 10px" id="stRefresh">Yenile</button></h2>
+      <div class="grid" id="stGrid"><div class="muted">Yükleniyor…</div></div>
+    </div>
+    <div class="card" id="stPlan"></div>
+  </div>
+
+  <!-- OYUNCULAR -->
+  <div id="t-players" class="hide">
+    <div class="card">
+      <div class="row">
+        <input id="plQ" placeholder="İsim ya da oyuncu kimliği (ör. 2ADBDF466F5F1C78)">
+        <button class="btn" id="plGo" style="flex:0 0 auto">Ara</button>
+      </div>
+      <p class="muted" id="plInfo" style="margin:10px 0 0"></p>
+    </div>
+    <div class="card tablewrap">
+      <table><thead><tr><th>Oyuncu</th><th>Kimlik</th><th>Son giriş</th><th>Durum</th></tr></thead><tbody id="plRows"></tbody></table>
+    </div>
+  </div>
+
+  <!-- RAPORLAR -->
+  <div id="t-reports" class="hide">
+    <div class="card">
+      <div class="row">
+        <label class="f" style="margin:0"><span>Gösterilen</span>
+          <select id="rpFilter"><option value="open">Açık raporlar</option><option value="all">Hepsi</option><option value="done">Çözülenler</option></select></label>
+        <label class="f" style="margin:0"><span>Son</span>
+          <select id="rpDays"><option value="3">3 gün</option><option value="7" selected>7 gün</option><option value="30">30 gün</option></select></label>
+        <button class="btn sec" id="rpRefresh" style="flex:0 0 auto">Yenile</button>
+      </div>
+    </div>
+    <div id="rpList"></div>
+  </div>
+
+  <!-- DUYURU -->
+  <div id="t-announce" class="hide">
+    <div class="card">
+      <h2>Herkese duyuru</h2>
+      <p class="muted" style="margin-top:-6px">Oyuncular oyunu açınca ana menüde pencere olarak görür (her duyuru bir kez).</p>
+      <div id="anNow" class="stat" style="margin-bottom:12px"></div>
+      <label class="f"><span>Duyuru metni (en fazla 400 karakter)</span><textarea id="anText" maxlength="400"></textarea></label>
+      <div class="row">
+        <label class="f"><span>Ne kadar süre görünsün</span>
+          <select id="anHours"><option value="6">6 saat</option><option value="24">1 gün</option><option value="72" selected>3 gün</option><option value="168">7 gün</option></select></label>
+        <button class="btn blue" id="anSend" style="flex:0 0 auto">Yayınla</button>
+        <button class="btn sec" id="anClear" style="flex:0 0 auto">Duyuruyu kaldır</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KAYIT -->
+  <div id="t-log" class="hide">
+    <div class="card tablewrap">
+      <h2>Yönetici işlem kaydı (son 2 ay)</h2>
+      <table><thead><tr><th>Zaman</th><th>İşlem</th><th>Oyuncu</th><th>Ayrıntı</th></tr></thead><tbody id="lgRows"></tbody></table>
+    </div>
+  </div>
+</main>
+</section>
+
+<!-- OYUNCU KARTI -->
+<div id="drawer" class="hide"><div class="pane" id="drPane"></div></div>
+<div id="zoom" class="hide"><img id="zoomImg" alt=""></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- AYARLAR
+// Yeni oyun: buraya bir satir ekle (Title ID PlayFab panelinden) + o oyunun sunucu koduna admin_module.js.
+const GAMES = [
+  { id: "1E714D", name: "ELİNİ GÖSTER!" },
+];
+const DEV_CAP_NOTE = "Ücretsiz Geliştirme Modu: ömür boyu en fazla 1.000 oyuncu hesabı. Yayından önce Pay-as-you-go'ya geç.";
+const CATS = { bug: ["Hata", "blue"], cheat: ["Hile", "red"], name: ["Uygunsuz isim", "org"], other: ["Diğer", ""] };
+const ACTS = { ban: "Ban", unban: "Ban kaldırıldı", grant: "Hediye", msg: "Mesaj", announce: "Duyuru", report: "Rapor" };
+
+// ---------------------------------------------------------------- yardimcilar
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
+function fmtDate(v) {
+  if (!v) return "—";
+  const d = typeof v === "number" ? new Date(v * 1000) : new Date(v);
+  if (isNaN(d)) return esc(v);
+  return d.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+function ago(v) {
+  if (!v) return "—";
+  const t = typeof v === "number" ? v * 1000 : Date.parse(v);
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "az önce"; if (m < 60) return m + " dk önce";
+  const h = Math.round(m / 60); if (h < 48) return h + " saat önce";
+  return Math.round(h / 24) + " gün önce";
+}
+function banned(until) { return until && Date.parse(until) > Date.now(); }
+
+// ---------------------------------------------------------------- oturum
+let S = null; // {title, ticket, pid, email}
+function saveS() { try { sessionStorage.setItem("gns_s", JSON.stringify(S)); } catch (e) {} }
+function loadS() { try { return JSON.parse(sessionStorage.getItem("gns_s") || "null"); } catch (e) { return null; } }
+
+async function pf(path, body, auth = true) {
+  const h = { "Content-Type": "application/json" };
+  if (auth) h["X-Authorization"] = S.ticket;
+  const r = await fetch(`https://${(S ? S.title : body.TitleId)}.playfabapi.com${path}`, { method: "POST", headers: h, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (j.code !== 200) {
+    if (j.errorCode === 1074 || r.status === 401) { logout("Oturum süresi doldu, tekrar giriş yap."); }
+    throw new Error(j.errorMessage || ("hata " + r.status));
+  }
+  return j.data;
+}
+// Sunucudaki admin fonksiyonu
+async function cs(fn, args = {}) {
+  const d = await pf("/Client/ExecuteCloudScript", { FunctionName: fn, FunctionParameter: args, GeneratePlayStreamEvent: false });
+  if (d.Error) {
+    // sunucu kodu "throw 'mesaj'" yaptiginda mesaj Message ya da StackTrace icinde gelir
+    const all = [d.Error.Message, d.Error.StackTrace, d.Error.Error].filter(Boolean).join("\n");
+    if (/yetki yok/.test(all)) throw new Error("Bu hesabın yönetici yetkisi yok.");
+    const first = String(d.Error.StackTrace || d.Error.Message || "sunucu hatası").split("\n")[0].replace(/^(Error|JavascriptException):\s*/, "");
+    throw new Error(first);
+  }
+  return d.FunctionResult || {};
+}
+// Ornek veriyle gorunum kontrolu: sayfa adresinin sonuna #demo yaz (sunucuya hic baglanmaz)
+if (location.hash === "#demo") {
+  const now = Math.floor(Date.now() / 1000);
+  const DEMO = {
+    admin_check: { admin: true }, admin_status: { players: 214, dev_cap: 1000, revision: 24, title: "1E714D", time: new Date().toISOString(),
+      announce: { id: now, text: "Bu akşam 22:00'de kısa bakım var.", until: now + 7200 } },
+    admin_players: { total: 214, rows: [
+      { pid: "2ADBDF466F5F1C78", name: "Çağatay", last: new Date(Date.now() - 6e5).toISOString() },
+      { pid: "8C1F00AA12B4C9D0", name: "MertTKM", last: new Date(Date.now() - 36e5).toISOString(), banned: new Date(Date.now() + 864e5).toISOString() },
+      { pid: "51E0B7D2AA0C3E11", name: "zeynep_06", last: new Date(Date.now() - 864e5 * 2).toISOString() }] },
+    admin_player: { profile: { name: "MertTKM", created: "2026-12-02T10:00:00Z", last: new Date().toISOString() },
+      summary: { "Altın": 1250, "Elmas": 14, "Seviye": 9, "Rank puanı": 420, "Galibiyet": 61, "Yenilgi": 40 },
+      bans: [{ active: true, reason: "Hile kullanımı", expires: new Date(Date.now() + 864e5).toISOString() }],
+      ops: [{ ts: now - 3600, gold: 500, gems: 0, note: "Özür hediyesi" }], msgs: [{ ts: now - 1800, text: "Kurallara uy lütfen." }] },
+    admin_reports: { rows: [
+      { pid: "51E0B7D2AA0C3E11", name: "zeynep_06", cat: "cheat", note: "Rakip: MertTKM (#4821) • maç 7f3a — hep aynı anda oynuyor, bence bot kullanıyor", ver: "1.0.0", scene: "match:ranked:oyuncu", ts: now - 900, status: "new", day: "20261212", key: "a" },
+      { pid: "2ADBDF466F5F1C78", name: "Çağatay", cat: "bug", note: "Mağazada fiyat yazısı taşıyor", ver: "1.0.0", scene: "settings", ts: now - 7200, status: "seen", day: "20261212", key: "b" }] },
+    admin_report_image: { url: "" }, admin_log: { rows: [{ ts: now - 900, act: "ban", pid: "8C1F00AA12B4C9D0", d: "24 saat — Hile kullanımı" }, { ts: now - 3600, act: "grant", pid: "8C1F00AA12B4C9D0", d: "500 altın, 0 elmas — Özür hediyesi" }] },
+  };
+  window.cs = cs = async (fn) => JSON.parse(JSON.stringify(DEMO[fn] || { ok: true }));
+  sessionStorage.setItem("gns_s", JSON.stringify({ title: "1E714D", ticket: "demo", pid: "2ADBDF466F5F1C78", email: "demo@ornek.com" }));
+}
+
+async function login() {
+  const title = $("lgGame").value, mail = $("lgMail").value.trim(), pass = $("lgPass").value;
+  $("lgErr").textContent = "";
+  if (!mail || !pass) { $("lgErr").textContent = "E-posta ve şifreyi yaz."; return; }
+  $("lgBtn").disabled = true; $("lgBtn").textContent = "Giriş yapılıyor…";
+  try {
+    const d = await pf("/Client/LoginWithEmailAddress", { TitleId: title, Email: mail, Password: pass }, false);
+    S = { title, ticket: d.SessionTicket, pid: d.PlayFabId, email: mail };
+    const c = await cs("admin_check");
+    if (!c.admin) { S = null; throw new Error("Bu hesap yönetici değil. (Kimlik: " + d.PlayFabId + ")"); }
+    saveS(); $("lgPass").value = ""; enter();
+  } catch (e) {
+    S = null;
+    const m = String(e.message || e);
+    $("lgErr").textContent = /password|User not found|Invalid email/i.test(m) ? "E-posta ya da şifre hatalı." : m;
+  } finally { $("lgBtn").disabled = false; $("lgBtn").textContent = "Giriş yap"; }
+}
+function logout(msg) {
+  S = null; try { sessionStorage.removeItem("gns_s"); } catch (e) {}
+  $("app").classList.add("hide"); $("login").classList.remove("hide"); $("drawer").classList.add("hide");
+  if (msg) $("lgErr").textContent = msg;
+}
+function enter() {
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  const g = GAMES.find((x) => x.id === S.title);
+  $("who").textContent = S.email + " · " + (g ? g.name : S.title);
+  $("gameSel").value = S.title;
+  tab("status");
+  loadReports(true);
+}
+
+// ---------------------------------------------------------------- sekmeler
+function tab(t) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  ["status", "players", "reports", "announce", "log"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
+  if (t === "status") loadStatus();
+  if (t === "players" && !$("plRows").children.length) loadPlayers();
+  if (t === "reports") loadReports();
+  if (t === "announce") loadAnnounce();
+  if (t === "log") loadLog();
+}
+
+// ---------------------------------------------------------------- DURUM
+async function loadStatus() {
+  $("stGrid").innerHTML = '<div class="muted">Yükleniyor…</div>';
+  const t0 = performance.now();
+  try {
+    const s = await cs("admin_status");
+    const ms = Math.round(performance.now() - t0);
+    const pct = s.players >= 0 ? Math.min(100, Math.round(s.players * 100 / s.dev_cap)) : 0;
+    const health = ms < 1500 ? ["Çalışıyor", "green"] : ms < 4000 ? ["Yavaş", "org"] : ["Çok yavaş", "red"];
+    $("stGrid").innerHTML = `
+      <div class="stat"><div class="k">Sunucu</div><div class="v"><span class="tag ${health[1]}" style="font-size:16px">● ${health[0]}</span></div><div class="muted">Cevap süresi ${ms} ms</div></div>
+      <div class="stat"><div class="k">Toplam oyuncu hesabı</div><div class="v">${s.players >= 0 ? s.players.toLocaleString("tr-TR") : "?"}</div>
+        <div class="bar"><i style="width:${pct}%;background:${pct > 80 ? "var(--red)" : pct > 50 ? "var(--acc)" : "var(--green)"}"></i></div><div class="muted">${pct}% / ücretsiz sınır ${s.dev_cap}</div></div>
+      <div class="stat"><div class="k">Sunucu kodu sürümü</div><div class="v">Rev ${esc(s.revision)}</div><div class="muted">Title ${esc(s.title)}</div></div>
+      <div class="stat"><div class="k">Sunucu saati</div><div class="v" style="font-size:18px">${fmtDate(s.time)}</div><div class="muted">Duyuru: ${s.announce ? "var" : "yok"}</div></div>`;
+    $("stPlan").innerHTML = `<h2>Plan</h2><p style="margin:0">${esc(DEV_CAP_NOTE)}</p>
+      ${pct >= 70 ? '<p class="err" style="margin-top:8px">Sınıra yaklaşıldı! PlayFab panelinde plan değiştirilmeli.</p>' : ""}`;
+  } catch (e) {
+    $("stGrid").innerHTML = `<div class="stat"><div class="k">Sunucu</div><div class="v"><span class="tag red" style="font-size:16px">● Ulaşılamıyor</span></div><div class="muted">${esc(e.message)}</div></div>`;
+  }
+}
+
+// ---------------------------------------------------------------- OYUNCULAR
+async function loadPlayers() {
+  const q = $("plQ").value.trim();
+  $("plRows").innerHTML = '<tr><td colspan="4" class="muted">Yükleniyor…</td></tr>';
+  try {
+    const r = await cs("admin_players", { q });
+    $("plInfo").textContent = q ? `"${q}" için ${r.matched ?? r.rows.length} sonuç` + (r.rows.length < (r.matched || 0) ? " (ilk 200 gösteriliyor)" : "")
+                                : `Toplam ${r.total} oyuncu · son girenler üstte` + (r.rows.length < r.total ? " (ilk 200)" : "");
+    $("plRows").innerHTML = r.rows.length ? r.rows.map((p) => `
+      <tr class="click" data-pid="${esc(p.pid)}">
+        <td><b>${esc(p.name || "(isimsiz)")}</b></td>
+        <td class="mono">${esc(p.pid)}</td>
+        <td title="${esc(fmtDate(p.last))}">${ago(p.last)}</td>
+        <td>${banned(p.banned) ? '<span class="tag red">Banlı</span>' : '<span class="tag green">Aktif</span>'}</td>
+      </tr>`).join("") : '<tr><td colspan="4" class="muted">Sonuç yok.</td></tr>';
+  } catch (e) { $("plRows").innerHTML = `<tr><td colspan="4" class="err">${esc(e.message)}</td></tr>`; }
+}
+
+async function openPlayer(pid) {
+  $("drawer").classList.remove("hide");
+  $("drPane").innerHTML = '<p class="muted">Yükleniyor…</p>';
+  try {
+    const p = await cs("admin_player", { pid });
+    const pr = p.profile || {};
+    const activeBan = (p.bans || []).find((b) => b.active);
+    const sum = Object.entries(p.summary || {}).map(([k, v]) => `<div><span class="muted">${esc(k)}</span><b>${esc(typeof v === "number" ? v.toLocaleString("tr-TR") : v)}</b></div>`).join("");
+    const hist = [...(p.ops || []).map((o) => ({ ts: o.ts, t: `Hediye: ${o.gold} altın, ${o.gems} elmas — ${o.note}` })),
+                  ...(p.msgs || []).map((m) => ({ ts: m.ts, t: "Mesaj: " + m.text }))].sort((a, b) => b.ts - a.ts);
+    $("drPane").innerHTML = `
+      <div class="row" style="align-items:center;margin-bottom:10px">
+        <div><h2 style="margin:0">${esc(pr.name || "(isimsiz)")} ${p.is_admin ? '<span class="tag org">Yönetici</span>' : ""}</h2>
+          <span class="mono muted">${esc(pid)}</span> <button class="btn sec" style="padding:2px 8px;font-size:12px" id="cpId">Kopyala</button></div>
+        <button class="btn sec" style="flex:0 0 auto" id="drClose">Kapat ✕</button>
+      </div>
+      <div class="card">
+        <div class="kv">
+          <div><span class="muted">Hesap açılışı</span><b>${fmtDate(pr.created)}</b></div>
+          <div><span class="muted">Son giriş</span><b>${fmtDate(pr.last)}</b></div>
+          ${sum}
+        </div>
+      </div>
+      <div class="card">
+        <h2>Ban ${activeBan ? '<span class="tag red">Banlı</span>' : '<span class="tag green">Aktif</span>'}</h2>
+        ${activeBan ? `<p style="margin-top:-4px">Sebep: <b>${esc(activeBan.reason)}</b><br>Bitiş: <b>${activeBan.expires ? fmtDate(activeBan.expires) : "süresiz"}</b></p>
+          <button class="btn green" id="unbanBtn">Banı kaldır</button>` : `
+          <label class="f"><span>Sebep (oyuncu görür)</span><input id="banReason" maxlength="140" placeholder="ör. Hile kullanımı"></label>
+          <div class="row"><label class="f" style="margin:0"><span>Süre</span>
+            <select id="banHours"><option value="24">1 gün</option><option value="72">3 gün</option><option value="168">7 gün</option><option value="720">30 gün</option><option value="0">Süresiz</option></select></label>
+            <button class="btn red" id="banBtn" style="flex:0 0 auto" ${p.is_admin ? "disabled" : ""}>Banla</button></div>`}
+        ${(p.bans || []).length ? `<p class="muted" style="font-size:13px;margin:10px 0 0">Geçmiş banlar: ${(p.bans || []).length}</p>` : ""}
+      </div>
+      <div class="card">
+        <h2>Altın / Elmas ver</h2>
+        <p class="muted" style="margin-top:-6px;font-size:13px">Eksi yazarsan geri alınır. Oyuncu bir sonraki bağlantıda "HEDİYEN VAR!" görür.</p>
+        <div class="row">
+          <label class="f"><span>Altın</span><input id="gGold" type="number" value="0"></label>
+          <label class="f"><span>Elmas</span><input id="gGems" type="number" value="0"></label>
+        </div>
+        <label class="f"><span>Not (oyuncu görür)</span><input id="gNote" maxlength="120" placeholder="ör. Yaşadığın sorun için özür hediyesi"></label>
+        <button class="btn green" id="grantBtn">Gönder</button>
+      </div>
+      <div class="card">
+        <h2>Ekrana mesaj gönder</h2>
+        <label class="f"><span>Mesaj (en fazla 400 karakter)</span><textarea id="mText" maxlength="400"></textarea></label>
+        <button class="btn purple" id="msgBtn">Mesajı gönder</button>
+      </div>
+      <div class="card"><h2>Gönderilenler</h2>
+        ${hist.length ? hist.map((h) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted" style="font-size:12px">${fmtDate(h.ts)}</span><br>${esc(h.t)}</div>`).join("") : '<p class="muted">Henüz yok.</p>'}
+      </div>`;
+    $("drClose").onclick = () => $("drawer").classList.add("hide");
+    $("cpId").onclick = () => { navigator.clipboard?.writeText(pid); toast("Kimlik kopyalandı"); };
+    const act = async (btn, fn, args, okMsg, confirmMsg) => {
+      if (confirmMsg && !confirm(confirmMsg)) return;
+      btn.disabled = true;
+      try { await cs(fn, args); toast(okMsg); openPlayer(pid); }
+      catch (e) { toast("Hata: " + e.message); btn.disabled = false; }
+    };
+    if ($("banBtn")) $("banBtn").onclick = () => {
+      const h = +$("banHours").value, why = $("banReason").value.trim() || "Kurallara aykırı davranış";
+      act($("banBtn"), "admin_ban", { pid, hours: h, reason: why }, "Oyuncu banlandı",
+        `${pr.name || pid} ${h ? h / 24 + " gün" : "SÜRESİZ"} banlansın mı?\nSebep: ${why}`);
+    };
+    if ($("unbanBtn")) $("unbanBtn").onclick = () => act($("unbanBtn"), "admin_unban", { pid }, "Ban kaldırıldı", "Ban kaldırılsın mı?");
+    $("grantBtn").onclick = () => {
+      const gold = parseInt($("gGold").value, 10) || 0, gems = parseInt($("gGems").value, 10) || 0;
+      if (!gold && !gems) { toast("Miktar yaz"); return; }
+      act($("grantBtn"), "admin_grant", { pid, gold, gems, note: $("gNote").value.trim() }, "Hediye gönderildi",
+        `${pr.name || pid} oyuncusuna ${gold} altın ve ${gems} elmas ${gold < 0 || gems < 0 ? "(eksi = geri alma) " : ""}gönderilsin mi?`);
+    };
+    $("msgBtn").onclick = () => {
+      const text = $("mText").value.trim();
+      if (!text) { toast("Mesaj yaz"); return; }
+      act($("msgBtn"), "admin_msg", { pid, text }, "Mesaj gönderildi");
+    };
+  } catch (e) { $("drPane").innerHTML = `<p class="err">${esc(e.message)}</p><button class="btn sec" onclick="document.getElementById('drawer').classList.add('hide')">Kapat</button>`; }
+}
+
+// ---------------------------------------------------------------- RAPORLAR
+let REPORTS = [];
+async function loadReports(badgeOnly) {
+  if (!badgeOnly) $("rpList").innerHTML = '<div class="card muted">Yükleniyor…</div>';
+  try {
+    REPORTS = (await cs("admin_reports", { days: +$("rpDays").value })).rows || [];
+    const open = REPORTS.filter((r) => r.status !== "done").length;
+    $("repBadge").textContent = open; $("repBadge").classList.toggle("hide", !open);
+    if (!badgeOnly) drawReports();
+  } catch (e) { if (!badgeOnly) $("rpList").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+function drawReports() {
+  const f = $("rpFilter").value;
+  const rows = REPORTS.filter((r) => f === "all" || (f === "done" ? r.status === "done" : r.status !== "done"));
+  if (!rows.length) { $("rpList").innerHTML = '<div class="card muted">Rapor yok. 🎉</div>'; return; }
+  $("rpList").innerHTML = rows.map((r, i) => {
+    const c = CATS[r.cat] || CATS.other;
+    const st = r.status === "done" ? '<span class="tag green">Çözüldü</span>' : r.status === "seen" ? '<span class="tag blue">Bakıldı</span>' : '<span class="tag org">Yeni</span>';
+    return `<div class="card rep">
+      <div>${r.file ? `<img data-i="${i}" alt="ekran görüntüsü yükleniyor" class="rpImg">` : '<div class="stat muted" style="text-align:center">Ekran görüntüsü yok</div>'}</div>
+      <div>
+        <div style="margin-bottom:6px"><span class="tag ${c[1]}">${c[0]}</span> ${st} <span class="muted" style="font-size:13px">${fmtDate(r.ts)}</span></div>
+        <div><b>${esc(r.name || "(isimsiz)")}</b> <a href="#" class="mono pl" data-pid="${esc(r.pid)}">${esc(r.pid)}</a></div>
+        ${r.note ? `<p style="margin:8px 0;white-space:pre-wrap">${esc(r.note)}</p>` : '<p class="muted" style="margin:8px 0">(not yazılmamış)</p>'}
+        <div class="muted" style="font-size:12px">Sürüm ${esc(r.ver || "?")} · ${esc(r.scene || "")}</div>
+        <div class="row" style="margin-top:10px">
+          ${r.status !== "done" ? `<button class="btn green rpSt" data-i="${i}" data-s="done" style="flex:0 0 auto">Çözüldü</button>` : `<button class="btn sec rpSt" data-i="${i}" data-s="new" style="flex:0 0 auto">Yeniden aç</button>`}
+          ${r.status === "new" ? `<button class="btn sec rpSt" data-i="${i}" data-s="seen" style="flex:0 0 auto">Bakıldı</button>` : ""}
+          <button class="btn sec pl" data-pid="${esc(r.pid)}" style="flex:0 0 auto">Bildireni aç</button>
+        </div>
+      </div></div>`;
+  }).join("");
+  window._rpRows = rows;
+  document.querySelectorAll(".rpImg").forEach(async (img) => {
+    const r = rows[+img.dataset.i];
+    try { const d = await cs("admin_report_image", { pid: r.pid, file: r.file });
+      if (d.url) { img.src = d.url; img.alt = "ekran görüntüsü"; } else img.alt = "görüntü artık yok (yerine daha yeni rapor yazıldı)"; }
+    catch (e) { img.alt = "görüntü alınamadı"; }
+  });
+}
+
+// ---------------------------------------------------------------- DUYURU
+async function loadAnnounce() {
+  $("anNow").innerHTML = '<span class="muted">Yükleniyor…</span>';
+  try {
+    const s = await cs("admin_status");
+    const a = s.announce;
+    $("anNow").innerHTML = a && a.until * 1000 > Date.now()
+      ? `<div class="k">Şu an yayında (bitiş ${fmtDate(a.until)})</div><div style="font-weight:700;margin-top:4px">${esc(a.text)}</div>`
+      : '<div class="k">Şu an yayında duyuru yok.</div>';
+  } catch (e) { $("anNow").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+// ---------------------------------------------------------------- KAYIT
+async function loadLog() {
+  $("lgRows").innerHTML = '<tr><td colspan="4" class="muted">Yükleniyor…</td></tr>';
+  try {
+    const r = await cs("admin_log");
+    $("lgRows").innerHTML = r.rows.length ? r.rows.map((x) => `<tr><td>${fmtDate(x.ts)}</td><td><span class="tag">${esc(ACTS[x.act] || x.act)}</span></td>
+      <td>${x.pid ? `<a href="#" class="mono pl" data-pid="${esc(x.pid)}">${esc(x.pid)}</a>` : "—"}</td><td>${esc(x.d)}</td></tr>`).join("")
+      : '<tr><td colspan="4" class="muted">Henüz işlem yok.</td></tr>';
+  } catch (e) { $("lgRows").innerHTML = `<tr><td colspan="4" class="err">${esc(e.message)}</td></tr>`; }
+}
+
+// ---------------------------------------------------------------- olaylar
+function fillGames(sel) { sel.innerHTML = GAMES.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(""); }
+fillGames($("lgGame")); fillGames($("gameSel"));
+$("lgBtn").onclick = login;
+$("lgPass").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+$("outBtn").onclick = () => logout();
+$("gameSel").onchange = () => { const t = $("gameSel").value; logout("Başka oyuna geçmek için o oyundaki yönetici hesabınla giriş yap."); $("lgGame").value = t; };
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) tab(b.dataset.t); };
+$("stRefresh").onclick = loadStatus;
+$("plGo").onclick = loadPlayers;
+$("plQ").addEventListener("keydown", (e) => { if (e.key === "Enter") loadPlayers(); });
+$("plRows").onclick = (e) => { const tr = e.target.closest("tr[data-pid]"); if (tr) openPlayer(tr.dataset.pid); };
+$("rpRefresh").onclick = () => loadReports();
+$("rpFilter").onchange = drawReports;
+$("rpDays").onchange = () => loadReports();
+document.body.addEventListener("click", async (e) => {
+  const pl = e.target.closest(".pl"); if (pl) { e.preventDefault(); openPlayer(pl.dataset.pid); return; }
+  const img = e.target.closest(".rpImg"); if (img && img.src) { $("zoomImg").src = img.src; $("zoom").classList.remove("hide"); return; }
+  const st = e.target.closest(".rpSt");
+  if (st) {
+    const r = window._rpRows[+st.dataset.i]; st.disabled = true;
+    try { await cs("admin_report_status", { day: r.day, key: r.key, status: st.dataset.s }); r.status = st.dataset.s; toast("Güncellendi"); loadReports(); }
+    catch (err) { toast("Hata: " + err.message); st.disabled = false; }
+  }
+});
+$("zoom").onclick = () => $("zoom").classList.add("hide");
+$("drawer").onclick = (e) => { if (e.target.id === "drawer") $("drawer").classList.add("hide"); };
+$("anSend").onclick = async () => {
+  const text = $("anText").value.trim(); if (!text) { toast("Duyuru metni yaz"); return; }
+  if (!confirm("Bu duyuru TÜM oyunculara gösterilsin mi?\n\n" + text)) return;
+  try { await cs("admin_announce", { text, hours: +$("anHours").value }); toast("Duyuru yayında"); $("anText").value = ""; loadAnnounce(); }
+  catch (e) { toast("Hata: " + e.message); }
+};
+$("anClear").onclick = async () => {
+  if (!confirm("Yayındaki duyuru kaldırılsın mı?")) return;
+  try { await cs("admin_announce", { text: "" }); toast("Duyuru kaldırıldı"); loadAnnounce(); } catch (e) { toast("Hata: " + e.message); }
+};
+$("themeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const nx = cur === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = nx;
+  try { localStorage.setItem("gns_theme", nx); } catch (e) {}
+};
+try { const th = localStorage.getItem("gns_theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+S = loadS(); if (S) enter();
+</script>
+</body>
+</html>
